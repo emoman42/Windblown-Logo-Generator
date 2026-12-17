@@ -201,7 +201,7 @@
 		}
 		.credit {
 			font-family: 'LT Museum';
-			color: #32154e;
+			color: #231242;
 		}
 		@media (max-width: 650px) {
 			body {
@@ -325,6 +325,16 @@
 				<button id="copyLinkBtn" class="share-btn" style="width: 100%;">Share Current Settings</button>
 			</div>
 
+			<div class="control-row">
+				<label for="presetChooser">Preset:</label>
+				<select id="presetChooser">
+					<option value="dark" selected>Dark</option>
+					<option value="light">Light</option>
+					<option value="spooky">Spooky</option>
+					<option value="jolly">Jolly</option>
+				</select>
+			</div>
+
 			<div style="height: 5px;"></div>
 
 			<div class="on-the-bottom">
@@ -352,6 +362,7 @@
 		const fontInput = document.getElementById('fontChooser');
 		const styleInput = document.getElementById('styleChooser');
 		const offsetInput = document.getElementById('offset');
+		const presetInput = document.getElementById('presetChooser');
 		const glowColorInput = document.getElementById('glowColor');
 		const glowSizeInput = document.getElementById('glowSize');
 		const color1Input = document.getElementById('color1');
@@ -392,7 +403,6 @@
 			const selectedFont = fontInput.value;
 			const selectedStyle = styleInput.value;
 
-			// Calculating canvas sizes
 			targetCtx.font = `${selectedStyle} ${fontSize}px ${selectedFont}`;
 			const textWidth = targetCtx.measureText(text).width;
 
@@ -409,19 +419,16 @@
 				x -= fontSize * 0.09; 
 			}
 
-			// Text style
 			targetCtx.font = `${selectedStyle} ${fontSize}px ${selectedFont}`;
 			targetCtx.textAlign = 'center';
 			targetCtx.textBaseline = 'middle';
 
-			// Colors
 			const glowColor = glowColorInput.value;
 			const rgba1 = hexToRgba(color1Input.value, alpha1Input.value);
 			const rgba2 = hexToRgba(color2Input.value, alpha2Input.value);
 			const rgba3 = hexToRgba(color3Input.value, alpha3Input.value);
 			const rgba4 = hexToRgba(color4Input.value, alpha4Input.value);
 
-			// Glow
 			if (glowSize > 0) {
 				targetCtx.save();
 				const shadowOffsetX = 10000 * scale;
@@ -440,15 +447,12 @@
 			targetCtx.shadowOffsetX = 0;
 			targetCtx.shadowOffsetY = 0;
 
-			// Blue layer
 			targetCtx.fillStyle = rgba1;
 			targetCtx.fillText(text, x - offset, y);
 
-			// Pink layer
 			targetCtx.fillStyle = rgba2;
 			targetCtx.fillText(text, x + offset, y);
 
-			// White-gray layer
 			const gradient = targetCtx.createLinearGradient(x, y - fontSize/2, x, y + fontSize/2);
 			gradient.addColorStop(0, rgba3);
 			gradient.addColorStop(0.3, rgba3);
@@ -467,8 +471,56 @@
 			drawLogo();
 		});
 
-		const inputs = [textInput, fontInput, styleInput, offsetInput, glowColorInput, glowSizeInput, color1Input, alpha1Input, color2Input, alpha2Input, color3Input, alpha3Input, color4Input, alpha4Input];
-		inputs.forEach(input => input.addEventListener('input', drawLogo));
+		const fields = {
+			font: fontInput, style: styleInput, offset: offsetInput,
+			gc: glowColorInput, gs: glowSizeInput,
+			c1: color1Input, a1: alpha1Input, c2: color2Input, a2: alpha2Input,
+			c3: color3Input, a3: alpha3Input, c4: color4Input, a4: alpha4Input
+		};
+
+		const darkPreset = {
+			font: 'LT Museum', style: 'normal', offset: '2',
+			gc: '#5100ff', gs: '20',
+			c1: '#1ddcff', a1: '1', c2: '#ff2dff', a2: '1',
+			c3: '#ffffff', a3: '1', c4: '#b3ddf3', a4: '1'
+		};
+
+		const presets = {
+			dark: darkPreset,
+			light: { ...darkPreset, offset: '1.5', gc: '#06d8f9', c1: '#20dcdf', c2: '#ffa8ff' },
+			spooky: { ...darkPreset, gc: '#bb9eff', c1: '#eb720f', c2: '#b33cc3', c3: '#000000', c4: '#4c220c' },
+			jolly: { ...darkPreset, gc: '#b3ddf3', c1: '#f03514', c2: '#00fa4b' }
+		};
+
+		let customSettings = { ...darkPreset };
+
+		function readSettings() {
+			return Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value]));
+		}
+
+		function applySettings(settings) {
+			Object.entries(fields).forEach(([key, input]) => input.value = settings[key]);
+			drawLogo();
+		}
+
+		function saveAsCustom() {
+			customSettings = readSettings();
+			if (!presetInput.querySelector('option[value="custom"]')) {
+				presetInput.add(new Option('Custom', 'custom'));
+			}
+			presetInput.value = 'custom';
+		}
+
+		Object.values(fields).forEach(input => input.addEventListener('input', () => {
+			saveAsCustom();
+			drawLogo();
+		}));
+
+		textInput.addEventListener('input', drawLogo);
+
+		presetInput.addEventListener('change', () => {
+			applySettings(presetInput.value === 'custom' ? customSettings : presets[presetInput.value]);
+		});
 
 		exportScaleInput.addEventListener('change', function() {
 			let val = parseFloat(exportScaleInput.value);
@@ -538,7 +590,21 @@
 		});
 
 		window.addEventListener('DOMContentLoaded', () => {
+			applySettings(presets.dark);
+			presetInput.value = 'dark';
 			loadSettingsFromUrl();
+
+			if (window.location.search) {
+				const current = readSettings();
+				const match = Object.keys(presets).find(name =>
+					Object.keys(fields).every(key => presets[name][key] === current[key]));
+				if (match) {
+					presetInput.value = match;
+				} else {
+					saveAsCustom();
+				}
+			}
+
 			drawLogo();
 			window.history.replaceState({}, document.title, window.location.pathname);
 		});
